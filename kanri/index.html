@@ -121,6 +121,9 @@ input[type=date].btn{font:inherit}
 .cb .l{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap}
 .rank{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--line);font-size:13px}
 .rank:last-child{border-bottom:0}
+.rank.pick{cursor:pointer}
+.rank.pick:hover{background:#fafbfc}
+.rank.pick.on{background:var(--accent)}
 .rank .n{width:22px;height:22px;border-radius:50%;background:var(--accent);font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
 .rank .n.top{background:var(--primary);color:#fff}
 .rank .nm{flex:1;min-width:0}
@@ -457,7 +460,7 @@ function viewReport(){
     + '<div class="kpi"><div class="k">混雑になった時間</div><div class="v">' + busyTxt + (r.busyMinutes == null ? '' : '<small>時間</small>') + '</div></div></div>';
   var mx = Math.max.apply(null, r.hourly.map(function(h){ return h.visits; }).concat([1]));
   var bars = r.hourly.map(function(h){ return '<div class="cb"><div class="v">' + h.visits + '</div><div class="b ' + (h.busy?'hi':'') + '" style="height:' + Math.round(h.visits / mx * 80) + '%"></div><div class="l">' + h.hour + '時</div></div>'; }).join('');
-  var ranks = r.ranking.map(function(x, i){ return '<div class="rank"><span class="n ' + (i===0 && x.visits>0?'top':'') + '">' + (i+1) + '</span><span class="nm">' + esc(shop(x.name)) + '</span><span class="v">' + x.visits + '<small> 組</small></span></div>'; }).join('');
+  var ranks = r.ranking.map(function(x, i){ return '<div class="rank pick' + (S.rstore===x.code?' on':'') + '" data-store="' + esc(x.code) + '" role="button" tabindex="0"><span class="n ' + (i===0 && x.visits>0?'top':'') + '">' + (i+1) + '</span><span class="nm">' + esc(shop(x.name)) + '</span><span class="v">' + x.visits + '<small> 組</small></span></div>'; }).join('');
   return head + kp + '<div class="two">'
     + '<div class="card"><div class="hd"><b>時間帯別の来店数（' + esc(storeName(S.rstore)) + '・期間合計）</b></div>'
     + (r.totalVisits ? '<div class="chart">' + bars + '</div>' : '<div class="empty">この期間の記録はありません</div>') + '</div>'
@@ -497,7 +500,7 @@ function viewRepeat(){
   }).join('');
   var legend = '<span class="lg"><i style="background:var(--primary)"></i>リピート</span><span class="lg"><i style="background:#c7d2fe"></i>新規</span>' + (r.unknownUnits ? '<span class="lg"><i style="background:#e5e7eb"></i>判定前 ' + r.unknownUnits + '回</span>' : '');
   var ranks = (r.stores || []).map(function(x, i){
-    return '<div class="rank"><span class="n ' + (i===0?'top':'') + '">' + (i+1) + '</span><span class="nm">' + esc(shop(x.name)) + '<span class="sub">来店 ' + x.units + '回・うちリピート ' + x.repeat + '回</span></span><span class="v">' + (x.repeatRate == null ? '—' : x.repeatRate + '<small> %</small>') + '</span></div>';
+    return '<div class="rank pick' + (S.rstore===x.code?' on':'') + '" data-store="' + esc(x.code) + '" role="button" tabindex="0"><span class="n ' + (i===0?'top':'') + '">' + (i+1) + '</span><span class="nm">' + esc(shop(x.name)) + '<span class="sub">来店 ' + x.units + '回・うちリピート ' + x.repeat + '回</span></span><span class="v">' + (x.repeatRate == null ? '—' : x.repeatRate + '<small> %</small>') + '</span></div>';
   }).join('');
   var fq = r.frequency || [], fmax = Math.max.apply(null, fq.map(function(x){ return x.count; }).concat([1]));
   var dist = fq.map(function(x){
@@ -602,8 +605,12 @@ function render(){
   $('main').innerHTML = html;
 }
 document.addEventListener('click', function(e){
-  var t = e.target.closest('[data-page],[data-act],[data-sort],[data-area],[data-save]'); if(!t) return;
+  var t = e.target.closest('[data-page],[data-act],[data-sort],[data-area],[data-save],[data-store]'); if(!t) return;
   if(t.dataset.page) return goPage(t.dataset.page);
+  if(t.dataset.store != null && t.classList.contains('pick')){   // 右側の店舗の一覧から店舗を選ぶ（もう一度押すと全店に戻る）
+    S.rstore = S.rstore === t.dataset.store ? '' : t.dataset.store;
+    return S.page === 'repeat' ? loadRepeat() : loadReport();
+  }
   if(t.dataset.sort){ S.sort = t.dataset.sort; return render(); }
   if(t.dataset.area){ S.area = t.dataset.area; return render(); }
   if(t.dataset.save) return saveStore(t.dataset.save);
