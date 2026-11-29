@@ -80,6 +80,12 @@ select.btn{appearance:none;-webkit-appearance:none;padding-right:28px;background
 .chip.on{background:var(--primary);color:#fff}
 .row{display:grid;grid-template-columns:1.5fr 1fr 2fr 1fr .9fr;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);font-size:13px}
 .row:last-child{border-bottom:0}
+.vrow{display:grid;grid-template-columns:84px 1fr 1.5fr;align-items:center;gap:14px;padding:11px 18px;border-bottom:1px solid var(--line);font-size:13px}
+.vrow.one{grid-template-columns:84px 1fr}
+.vrow:last-child{border-bottom:0}
+.vrow.head{font-size:11px;color:var(--muted);padding:8px 18px;background:#fafbfc}
+.vrow .tm{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=date].btn{font:inherit}
 .row.head{font-size:11px;color:var(--muted);padding:8px 18px;background:#fafbfc}
 .row .nm{font-weight:600;min-width:0}
 .row .nm small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:1px}
@@ -217,10 +223,11 @@ var PAGES = [
   {id:'stores', label:'店舗', short:'店舗', icon:'ti-building-store'},
   {id:'report', label:'来店レポート', short:'レポート', icon:'ti-chart-bar'},
   {id:'repeat', label:'リピート', short:'リピート', icon:'ti-repeat'},
+  {id:'visits', label:'来店記録', short:'来店記録', icon:'ti-list'},
   {id:'settings', label:'設定', short:'設定', icon:'ti-settings'}
 ];
 var S = { auth:null, user:null, config:{}, page:'status', status:null, statusErr:'', sort:'level', area:'すべて',
-          stores:null, report:null, reportErr:'', repeat:null, repeatErr:'', period:'last7', rstore:'', loading:false, timer:null, saved:{} };
+          stores:null, report:null, reportErr:'', repeat:null, repeatErr:'', visits:null, visitsErr:'', vday:'', period:'last7', rstore:'', loading:false, timer:null, saved:{} };
 
 /* ---------- 小道具 ---------- */
 function $(id){ return document.getElementById(id); }
@@ -321,6 +328,7 @@ function load(){
   if(S.page === 'stores' || S.page === 'settings') loadStores();
   if(S.page === 'report'){ if(!S.stores) loadStores(); loadReport(); }
   if(S.page === 'repeat'){ if(!S.stores) loadStores(); loadRepeat(); }
+  if(S.page === 'visits'){ if(!S.stores) loadStores(); loadVisits(); }
 }
 
 /* ---------- 混雑状況 ---------- */
@@ -432,11 +440,11 @@ function loadReport(){
 function shop(n){ n = String(n == null ? '' : n); return n.indexOf('店') >= 0 ? n : n + '店'; }
 function storeName(code){ var n = ''; (S.stores || []).forEach(function(s){ if(s.code === code) n = shop(s.name); }); return n || '全店'; }
 function viewReport(){
-  var r = S.report, pr = periodRange(S.period);
+  var r = S.report;
   var periods = [['today','今日'],['last7','直近7日'],['thisweek','今週'],['lastweek','先週'],['thismonth','今月'],['lastmonth','先月']];
   var sel1 = '<select class="btn ghost" id="selPeriod" aria-label="期間">' + periods.map(function(p){ return '<option value="' + p[0] + '"' + (S.period===p[0]?' selected':'') + '>' + p[1] + '</option>'; }).join('') + '</select>';
   var sel2 = '<select class="btn ghost" id="selStore" aria-label="店舗"><option value="">全店</option>' + (S.stores || []).filter(function(s){ return s.active !== false; }).map(function(s){ return '<option value="' + esc(s.code) + '"' + (S.rstore===s.code?' selected':'') + '>' + esc(shop(s.name)) + '</option>'; }).join('') + '</select>';
-  var head = '<div class="ttl"><div><h1>来店レポート</h1><p>' + esc(fmtDate(pr.from)) + ' 〜 ' + esc(fmtDate(pr.to - 1)) + '・' + esc(storeName(S.rstore)) + '</p></div>'
+  var head = '<div class="ttl"><div><h1>来店レポート</h1></div>'
     + '<div class="act">' + sel1 + sel2 + '<button type="button" class="btn" data-act="csv"' + (r ? '' : ' disabled') + '><i class="ti ti-download"></i>CSV</button></div></div>';
   if(S.reportErr) return head + '<div class="msg">' + esc(S.reportErr) + '</div>';
   if(!r) return head + '<div class="card"><div class="empty">読み込んでいます</div></div>';
@@ -468,11 +476,11 @@ function loadRepeat(){
 }
 function pct(a, b){ return b ? Math.round(a / b * 1000) / 10 : 0; }
 function viewRepeat(){
-  var r = S.repeat, pr = periodRange(S.period);
+  var r = S.repeat;
   var periods = [['today','今日'],['last7','直近7日'],['thisweek','今週'],['lastweek','先週'],['thismonth','今月'],['lastmonth','先月']];
   var sel1 = '<select class="btn ghost" id="selPeriod" aria-label="期間">' + periods.map(function(p){ return '<option value="' + p[0] + '"' + (S.period===p[0]?' selected':'') + '>' + p[1] + '</option>'; }).join('') + '</select>';
   var sel2 = '<select class="btn ghost" id="selStore" aria-label="店舗"><option value="">全店</option>' + (S.stores || []).filter(function(s){ return s.active !== false; }).map(function(s){ return '<option value="' + esc(s.code) + '"' + (S.rstore===s.code?' selected':'') + '>' + esc(shop(s.name)) + '</option>'; }).join('') + '</select>';
-  var head = '<div class="ttl"><div><h1>リピート</h1><p>' + esc(fmtDate(pr.from)) + ' 〜 ' + esc(fmtDate(pr.to - 1)) + '・' + esc(storeName(S.rstore)) + '</p></div>'
+  var head = '<div class="ttl"><div><h1>リピート</h1></div>'
     + '<div class="act">' + sel1 + sel2 + '</div></div>';
   if(S.repeatErr) return head + '<div class="msg">' + esc(S.repeatErr) + '</div>';
   if(!r) return head + '<div class="card"><div class="empty">読み込んでいます</div></div>';
@@ -554,9 +562,47 @@ function saveConfig(){
   }).catch(function(){ m.style.color = 'var(--busy)'; m.textContent = '通信に失敗しました'; });
 }
 
+/* ---------- 来店記録（店頭QRからの来店。入店の時刻と体験だけ） ---------- */
+// 体験のID→名前。今のアプリのIDと、Liko様作成アプリのIDの両方を入れてある
+var ACT = { snake:'スネークブレスレット作り', chain:'チェーンアクセサリー作り', flower:'枯れないお花購入', spray:'お清めスプレー作り',
+  art:'キャンバスアート', canvas:'キャンバスアート', beads:'アイロンビーズ', iron:'アイロンビーズ', ring:'コインリング', coin:'コインリング',
+  perfume:'香りづくり体験', scent:'香りづくり体験', pen:'カスタムグッズづくり', goods:'カスタムグッズづくり', glasses:'カスタムメガネ', keyboard:'カスタムキーボード' };
+function actName(id){ return !id ? '未選択' : (ACT[id] || id); }
+function dayKey(ms){ var d = jst(ms); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth()+1) + '-' + p2(d.getUTCDate()); }
+function dayRange(key){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || '');
+  var from = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) - 9*3600000 : dayStart(Date.now());
+  return {from:from, to:from + DAY};
+}
+function loadVisits(){
+  var r = dayRange(S.vday);
+  S.visits = null; S.visitsErr = ''; render();
+  api('visits', {from:r.from, to:r.to, store:S.rstore}).then(function(j){
+    if(j.ok) S.visits = j.data; else S.visitsErr = '来店記録を取得できませんでした';
+    if(S.page === 'visits') render();
+  }).catch(function(e){ if(e.message !== 'unauthorized'){ S.visitsErr = '通信に失敗しました'; if(S.page === 'visits') render(); } });
+}
+function viewVisits(){
+  var v = S.visits, today = dayKey(Date.now());
+  var sel1 = '<input type="date" class="btn ghost" id="selDay" aria-label="日付" value="' + esc(S.vday || today) + '" max="' + esc(today) + '">';
+  var sel2 = '<select class="btn ghost" id="selStore" aria-label="店舗"><option value="">全店</option>' + (S.stores || []).filter(function(s){ return s.active !== false; }).map(function(s){ return '<option value="' + esc(s.code) + '"' + (S.rstore===s.code?' selected':'') + '>' + esc(shop(s.name)) + '</option>'; }).join('') + '</select>';
+  var head = '<div class="ttl"><div><h1>来店記録</h1></div>'
+    + '<div class="act">' + sel1 + sel2 + '</div></div>';
+  if(S.visitsErr) return head + '<div class="msg">' + esc(S.visitsErr) + '</div>';
+  if(!v) return head + '<div class="card"><div class="empty">読み込んでいます</div></div>';
+  var all = !S.rstore, cls = all ? 'vrow' : 'vrow one';
+  var rows = (v.rows || []).map(function(x){
+    return '<div class="' + cls + '"><span class="tm">' + esc(fmtTime(x.enterAt)) + '</span>' + (all ? '<span>' + esc(shop(x.name)) + '</span>' : '') + '<span>' + esc(actName(x.activity)) + '</span></div>';
+  }).join('');
+  var headRow = '<div class="' + cls + ' head"><span>入店</span>' + (all ? '<span>店舗</span>' : '') + '<span>体験</span></div>';
+  return head + '<div class="card"><div class="hd"><b>店頭QRからの来店</b><span>' + v.total + ' 件</span></div>'
+    + (v.total ? headRow + rows : '<div class="empty">この日の記録はありません</div>')
+    + (v.total > (v.rows || []).length ? '<div class="foot">新しい順に ' + v.rows.length + ' 件を表示しています。</div>' : '') + '</div>';
+}
+
 /* ---------- 描画と操作 ---------- */
 function render(){
-  var html = S.page === 'status' ? viewStatus() : S.page === 'stores' ? viewStores() : S.page === 'report' ? viewReport() : S.page === 'repeat' ? viewRepeat() : viewSettings();
+  var html = S.page === 'status' ? viewStatus() : S.page === 'stores' ? viewStores() : S.page === 'report' ? viewReport() : S.page === 'repeat' ? viewRepeat() : S.page === 'visits' ? viewVisits() : viewSettings();
   $('main').innerHTML = html;
 }
 document.addEventListener('click', function(e){
@@ -572,7 +618,8 @@ document.addEventListener('click', function(e){
   if(a === 'saveConfig') saveConfig();
 });
 document.addEventListener('change', function(e){
-  var reload = function(){ if(S.page === 'repeat') loadRepeat(); else loadReport(); };   // 期間と店舗の選択は、来店レポートとリピートで共通
+  var reload = function(){ if(S.page === 'repeat') loadRepeat(); else if(S.page === 'visits') loadVisits(); else loadReport(); };   // 期間と店舗の選択は、来店レポート・リピート・来店記録で共通
+  if(e.target.id === 'selDay'){ S.vday = e.target.value; loadVisits(); }
   if(e.target.id === 'selPeriod'){ S.period = e.target.value; reload(); }
   if(e.target.id === 'selStore'){ S.rstore = e.target.value; reload(); }
 });
