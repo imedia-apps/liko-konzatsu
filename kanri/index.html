@@ -449,13 +449,12 @@ function viewReport(){
   if(!r) return head + '<div class="card"><div class="empty">読み込んでいます</div></div>';
   var busyTxt = r.busyMinutes == null ? '—' : (Math.round(r.busyMinutes / 6) / 10);
   var rep = r.repeatRate == null ? '—' : r.repeatRate + '<small>%</small>';
-  var repS = r.repeatRate == null ? '判定できる来店がありません' : '新規 ' + r.newVisits + '組／リピート ' + r.repeatVisits + '組' + (r.unknownVisits ? '／不明 ' + r.unknownVisits + '組' : '');
   var kp = '<div class="kpis five">'
     + '<div class="kpi"><div class="k">来店</div><div class="v">' + r.totalVisits + '<small>組</small></div></div>'
-    + '<div class="kpi"><div class="k">リピート率</div><div class="v">' + rep + '</div><div class="s">' + repS + '</div></div>'
-    + '<div class="kpi"><div class="k">いちばん混む時間帯</div><div class="v">' + (r.peakHour == null ? '—' : r.peakHour + '<small>時台</small>') + '</div><div class="s">' + (r.peakHour == null ? '記録なし' : '期間合計 ' + r.peakVisits + '組') + '</div></div>'
+    + '<div class="kpi"><div class="k">リピート率</div><div class="v">' + rep + '</div></div>'
+    + '<div class="kpi"><div class="k">いちばん混む時間帯</div><div class="v">' + (r.peakHour == null ? '—' : r.peakHour + '<small>時台</small>') + '</div></div>'
     + '<div class="kpi"><div class="k">平均滞在時間</div><div class="v">' + (r.avgStayMin == null ? '—' : r.avgStayMin + '<small>分</small>') + '</div></div>'
-    + '<div class="kpi"><div class="k">混雑になった時間</div><div class="v">' + busyTxt + (r.busyMinutes == null ? '' : '<small>時間</small>') + '</div><div class="s">' + (r.busyMinutes == null ? '' : '受入上限の' + Math.round((Number(S.config.busyRatio)||0.8)*100) + '%以上') + '</div></div></div>';
+    + '<div class="kpi"><div class="k">混雑になった時間</div><div class="v">' + busyTxt + (r.busyMinutes == null ? '' : '<small>時間</small>') + '</div></div></div>';
   var mx = Math.max.apply(null, r.hourly.map(function(h){ return h.visits; }).concat([1]));
   var bars = r.hourly.map(function(h){ return '<div class="cb"><div class="v">' + h.visits + '</div><div class="b ' + (h.busy?'hi':'') + '" style="height:' + Math.round(h.visits / mx * 80) + '%"></div><div class="l">' + h.hour + '時</div></div>'; }).join('');
   var ranks = r.ranking.map(function(x, i){ return '<div class="rank"><span class="n ' + (i===0 && x.visits>0?'top':'') + '">' + (i+1) + '</span><span class="nm">' + esc(shop(x.name)) + '</span><span class="v">' + x.visits + '<small> 組</small></span></div>'; }).join('');
@@ -483,12 +482,11 @@ function viewRepeat(){
     + '<div class="act">' + sel1 + sel2 + '</div></div>';
   if(S.repeatErr) return head + '<div class="msg">' + esc(S.repeatErr) + '</div>';
   if(!r) return head + '<div class="card"><div class="empty">読み込んでいます</div></div>';
-  var judged = r.newUnits + r.repeatUnits;
   var kp = '<div class="kpis">'
-    + '<div class="kpi"><div class="k">リピート率</div><div class="v">' + (r.repeatRate == null ? '—' : r.repeatRate + '<small>%</small>') + '</div><div class="s">' + (judged ? '新規 ' + r.newUnits + '回／リピート ' + r.repeatUnits + '回' : '判定できる来店がありません') + '</div></div>'
+    + '<div class="kpi"><div class="k">リピート率</div><div class="v">' + (r.repeatRate == null ? '—' : r.repeatRate + '<small>%</small>') + '</div></div>'
     + '<div class="kpi"><div class="k">来店（のべ）</div><div class="v">' + r.units + '<small>回</small></div></div>'
     + '<div class="kpi"><div class="k">お客さま</div><div class="v">' + r.customers + '<small>人</small></div></div>'
-    + '<div class="kpi"><div class="k">2回以上来ている方</div><div class="v">' + r.returningCustomers + '<small>人</small></div><div class="s">' + (r.customers ? 'お客さまの ' + pct(r.returningCustomers, r.customers) + '%' : '記録なし') + '</div></div></div>';
+    + '<div class="kpi"><div class="k">2回以上来ている方</div><div class="v">' + r.returningCustomers + '<small>人</small></div></div></div>';
   var days = r.daily || [];
   var mx = Math.max.apply(null, days.map(function(d){ return d.new + d.repeat + d.unknown; }).concat([1]));
   var step = days.length > 16 ? Math.ceil(days.length / 8) : 1;
