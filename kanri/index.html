@@ -353,9 +353,9 @@ function viewStatus(){
   if(!d) return head + '<div class="card"><div class="empty">読み込んでいます</div></div>';
   var sm = d.summary;
   var kp = '<div class="kpis">'
-    + '<div class="kpi"><div class="k">混雑</div><div class="v busy">' + sm.busy + '<small>店舗</small></div><div class="s">受入上限の' + busyPct + '%以上</div></div>'
-    + '<div class="kpi"><div class="k">やや混雑</div><div class="v warn">' + sm.mid + '<small>店舗</small></div><div class="s">受入上限の' + midPct + '〜' + busyPct + '%</div></div>'
-    + '<div class="kpi"><div class="k">空いてる</div><div class="v ok">' + sm.free + '<small>店舗</small></div><div class="s">受入上限の' + midPct + '%未満</div></div>'
+    + '<div class="kpi"><div class="k">混雑</div><div class="v busy">' + sm.busy + '<small>店舗</small></div><div class="s">受入上限の' + busyPct + '%超</div></div>'
+    + '<div class="kpi"><div class="k">やや混雑</div><div class="v warn">' + sm.mid + '<small>店舗</small></div><div class="s">受入上限の' + midPct + '%超〜' + busyPct + '%</div></div>'
+    + '<div class="kpi"><div class="k">余裕あり</div><div class="v ok">' + sm.free + '<small>店舗</small></div><div class="s">受入上限の' + midPct + '%以下</div></div>'
     + '<div class="kpi"><div class="k">本日の来店（全店）</div><div class="v">' + sm.todayVisits + '<small>組</small></div></div></div>';
   var areas = ['すべて'];
   d.stores.forEach(function(s){ if(s.area && areas.indexOf(s.area) < 0) areas.push(s.area); });
@@ -535,8 +535,8 @@ function viewSettings(){
   var f = function(k, label, help, step){ return '<label for="cf-' + k + '">' + esc(label) + '<small>' + esc(help) + '</small></label><input id="cf-' + k + '" type="number" step="' + step + '" value="' + esc(c[k]) + '" data-cf="' + k + '"' + (admin ? '' : ' disabled') + '>'; };
   return '<div class="ttl"><div><h1>設定</h1><p>混雑の段階と自動退店の時間を設定します</p></div></div>'
     + '<div class="card"><div class="hd"><b>混雑の段階</b></div><div class="form">'
-    + f('busyRatio', '混雑とする比率', '受入上限に対する在店人数の比率。0.8＝80%以上', '0.05')
-    + f('midRatio', 'やや混雑とする比率', '0.5＝50%以上', '0.05')
+    + f('busyRatio', '混雑とする比率', '受入上限に対する在店人数の比率。0.8＝80%を超えたら混雑', '0.05')
+    + f('midRatio', 'やや混雑とする比率', '0.5＝50%を超えたらやや混雑', '0.05')
     + f('defaultStayMin', '自動退店までの時間（分）', '完了画面を通らなかった方を退店扱いにするまでの時間。体験が分かるときは所要時間から計算します', '5')
     + f('openHour', 'レポートの開始時刻（時）', '時間帯別グラフの最初の時間', '1')
     + f('closeHour', 'レポートの終了時刻（時）', 'この時刻は含みません', '1')
