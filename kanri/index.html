@@ -509,7 +509,7 @@ function viewRepeat(){
   return head + kp + '<div class="two">'
     + '<div><div class="card"><div class="hd"><b>日別の新規とリピート（' + esc(storeName(S.rstore)) + '）</b></div>'
     + (r.units ? '<div class="chart">' + bars + '</div><div class="foot">' + legend + '</div>' : '<div class="empty">この期間の記録はありません</div>') + '</div>'
-    + '<div class="card" style="margin-top:14px"><div class="hd"><b>これまでの来店回数（この期間に来た方）</b></div>' + (r.customers ? dist : '<div class="empty">この期間の記録はありません</div>')
+    + '<div class="card" style="margin-top:14px"><div class="hd"><b>これまでの来店回数</b></div>' + (r.customers ? dist : '<div class="empty">この期間の記録はありません</div>')
     + '</div></div>'
     + '<div class="card"><div class="hd"><b>店舗別のリピート率</b></div>' + (ranks || '<div class="empty">この期間の記録はありません</div>') + '</div></div>';
 }
