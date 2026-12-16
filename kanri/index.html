@@ -130,11 +130,26 @@ input[type=date].btn{font:inherit}
 .rank .v{font-weight:600;font-variant-numeric:tabular-nums}
 .rank .v small{font-weight:400;color:var(--muted)}
 
-.srow{display:grid;grid-template-columns:1.6fr 1fr 1.2fr 1fr;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:13px}
+.srow{display:grid;grid-template-columns:1.3fr .6fr 88px 232px 196px minmax(84px,.8fr);align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:13px}
 .srow:last-child{border-bottom:0}
 .srow.head{font-size:11px;color:var(--muted);padding:8px 18px;background:#fafbfc}
-.srow input{width:84px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right}
+.srow > span{min-width:0}
+.srow .cap{white-space:nowrap}
+.srow input{width:56px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:right}
+.srow input[type=time]{width:104px;text-align:left;font:inherit;font-variant-numeric:tabular-nums;background:#fff}
+.srow .hrs{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.srow .days{display:flex;align-items:center;gap:3px}
+.srow .days button{width:25px;height:28px;border:1px solid var(--line);border-radius:6px;font-size:12px;background:#fff;color:var(--muted)}
+.srow .days button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.srow .days .dl{display:none}
 .srow .save{color:var(--primary);font-size:12.5px;font-weight:600}
+.cladd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cladd .saved{font-size:12px;color:var(--ok)}
+.crow{display:grid;grid-template-columns:132px 1fr;align-items:start;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);font-size:13px}
+.crow:last-child{border-bottom:0}
+.crow .tm{font-weight:600;font-variant-numeric:tabular-nums;padding-top:4px}
+.crow .chip{display:inline-flex;align-items:center;gap:6px}
+.crow .chip button{color:var(--muted);font-size:14px;line-height:1;padding:0 2px}
 .srow .saved{font-size:12px;color:var(--ok)}
 .form{display:grid;grid-template-columns:1fr auto;gap:12px 18px;align-items:center;padding:16px 18px}
 .form label{font-size:13px}
@@ -142,6 +157,13 @@ input[type=date].btn{font:inherit}
 .form input{width:96px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:right}
 
 /* スマホ */
+@media (min-width:861px) and (max-width:1180px){
+  .srow{grid-template-columns:1fr 84px 206px 170px minmax(64px,auto);gap:10px}
+  .srow .area{display:none}
+  .srow input[type=time]{width:92px;padding:7px 6px}
+  .srow .days{gap:2px}
+  .srow .days button{width:22px}
+}
 @media (max-width:860px){
   .app{flex-direction:column}
   .side{display:none}
@@ -171,7 +193,15 @@ input[type=date].btn{font:inherit}
   .two{grid-template-columns:1fr}
   .chart{height:200px;gap:5px;margin:0 12px}
   .cb .l{font-size:9.5px}
-  .srow{grid-template-columns:1fr auto auto;padding:10px 14px}
+  .srow{grid-template-columns:1fr auto;gap:8px 12px;padding:12px 14px}
+  .srow > span{white-space:nowrap}
+  .srow .hrs,.srow .days,.srow .act{grid-column:1 / -1}
+  .srow .days .dl{display:inline;font-size:11px;color:var(--muted);margin-right:6px}
+  .srow .days button{width:32px;height:32px}
+  .crow{grid-template-columns:1fr;gap:8px;padding:12px 14px}
+  .crow .tm{padding-top:0}
+  .srow .act{white-space:normal}
+  .srow.ro .act{display:none}
   .srow.head{display:none}
   .srow .area{display:none}
   .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:6px 0 calc(8px + env(safe-area-inset-bottom));z-index:6}
@@ -230,7 +260,7 @@ var PAGES = [
   {id:'settings', label:'設定', short:'設定', icon:'ti-settings'}
 ];
 var S = { auth:null, user:null, config:{}, page:'status', status:null, statusErr:'', sort:'level', area:'すべて',
-          stores:null, report:null, reportErr:'', repeat:null, repeatErr:'', visits:null, visitsErr:'', vday:'', period:'last7', rstore:'', loading:false, timer:null, saved:{} };
+          stores:null, closures:[], report:null, reportErr:'', repeat:null, repeatErr:'', visits:null, visitsErr:'', vday:'', period:'last7', rstore:'', loading:false, timer:null, saved:{} };
 
 /* ---------- 小道具 ---------- */
 function $(id){ return document.getElementById(id); }
@@ -384,9 +414,10 @@ function viewStatus(){
     + '</div>';
 }
 
-/* ---------- 店舗（受入上限） ---------- */
+/* ---------- 店舗（受入上限・営業時間） ----------
+   営業時間（開店・閉店）は、お客さま向けの混雑状況で「営業時間外」を出すのに使う。空の店舗は営業時間外を出さない */
 function loadStores(){
-  api('stores').then(function(j){ if(j.ok){ S.stores = j.stores; S.config = j.config || S.config; render(); } }).catch(function(){});
+  api('stores').then(function(j){ if(j.ok){ S.stores = j.stores; S.closures = j.closures || []; S.config = j.config || S.config; render(); } }).catch(function(){});
 }
 function viewStores(){
   var admin = S.user && S.user.role === 'admin';
@@ -395,21 +426,65 @@ function viewStores(){
   var rows = S.stores.filter(function(s){ return s.active !== false; }).map(function(s){
     var v = s.capacity === '' || s.capacity == null ? '' : s.capacity;
     var st = S.saved[s.code] || '';
-    return '<div class="srow"><span><b>' + esc(shop(s.name)) + '</b></span><span class="area t">' + esc(s.area) + '</span>'
-      + '<span>' + (admin ? '<input type="number" inputmode="numeric" min="0" max="500" value="' + esc(v) + '" data-cap="' + esc(s.code) + '" aria-label="' + esc(shop(s.name)) + 'の受入上限"> 人' : '<span class="cnt">' + (v === '' ? '未設定' : esc(v) + ' 人') + '</span>') + '</span>'
-      + '<span>' + (admin ? '<button type="button" class="save" data-save="' + esc(s.code) + '">保存</button> ' : '') + '<span class="saved" id="sv-' + esc(s.code) + '">' + esc(st) + '</span></span></div>';
+    return '<div class="srow' + (admin ? '' : ' ro') + '"><span><b>' + esc(shop(s.name)) + '</b></span><span class="area t">' + esc(s.area) + '</span>'
+      + '<span class="cap">' + (admin ? '<input type="number" inputmode="numeric" min="0" max="500" value="' + esc(v) + '" data-cap="' + esc(s.code) + '" aria-label="' + esc(shop(s.name)) + 'の受入上限"> 人' : '<span class="cnt">' + (v === '' ? '未設定' : esc(v) + ' 人') + '</span>') + '</span>'
+      + '<span class="hrs">' + (admin
+          ? '<input type="time" value="' + esc(s.open || '') + '" data-open="' + esc(s.code) + '" aria-label="' + esc(shop(s.name)) + 'の開店時刻">〜<input type="time" value="' + esc(s.close || '') + '" data-close="' + esc(s.code) + '" aria-label="' + esc(shop(s.name)) + 'の閉店時刻">'
+          : '<span class="cnt">' + (s.open && s.close ? esc(s.open) + '〜' + esc(s.close) : '24時間') + '</span>') + '</span>'
+      + '<span class="days"' + (admin ? ' data-days="' + esc(s.code) + '"' : '') + '><span class="dl">定休日</span>' + (admin
+          ? WD.map(function(w){ var on = (s.closedDays || '').indexOf(w) >= 0; return '<button type="button" data-day="' + w + '" aria-pressed="' + on + '" aria-label="' + esc(shop(s.name)) + 'の定休日 ' + w + '曜"' + (on ? ' class="on"' : '') + '>' + w + '</button>'; }).join('')
+          : '<span class="cnt">' + (s.closedDays ? esc(s.closedDays.split('').join('・')) : 'なし') + '</span>') + '</span>'
+      + '<span class="act">' + (admin ? '<button type="button" class="save" data-save="' + esc(s.code) + '">保存</button> ' : '') + '<span class="saved" id="sv-' + esc(s.code) + '">' + esc(st) + '</span></span></div>';
   }).join('');
   return head
-    + '<div class="card"><div class="srow head"><span>店舗</span><span>エリア</span><span>受入上限</span><span></span></div>' + rows + '</div>';
+    + '<div class="card"><div class="srow head"><span>店舗</span><span class="area">エリア</span><span>受入上限</span><span>営業時間</span><span>定休日</span><span></span></div>' + rows + '</div>'
+    + closuresCard(admin);
+}
+/* 休業日（年末年始など、日付で決まる休み）。今日からあとの分を日付ごとに並べる */
+var WD = ['日','月','火','水','木','金','土'];
+function dateLabel(k){ var p = k.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return +p[0] + '/' + (+p[1]) + '/' + (+p[2]) + '（' + WD[d.getUTCDay()] + '）'; }
+function closuresCard(admin){
+  var name = {}; S.stores.forEach(function(s){ name[s.code] = shop(s.name); });
+  var byDate = {}, dates = [];
+  (S.closures || []).forEach(function(c){ if(!byDate[c.date]){ byDate[c.date] = []; dates.push(c.date); } byDate[c.date].push(c.code); });
+  var rows = dates.map(function(d){
+    return '<div class="crow"><span class="tm">' + esc(dateLabel(d)) + '</span><span class="chips">' + byDate[d].map(function(code){
+      return '<span class="chip">' + esc(name[code] || code) + (admin ? '<button type="button" data-cdel="' + esc(d + '|' + code) + '" aria-label="' + esc(name[code] || code) + 'の' + esc(dateLabel(d)) + 'の休業日を取り消す">×</button>' : '') + '</span>';
+    }).join('') + '</span></div>';
+  }).join('');
+  var add = admin ? '<span class="cladd"><input type="date" class="btn ghost" id="clDate" aria-label="休業日の日付">'
+    + '<select class="btn ghost" id="clStore" aria-label="休業日の店舗">' + S.stores.filter(function(s){ return s.active !== false; }).map(function(s){ return '<option value="' + esc(s.code) + '">' + esc(shop(s.name)) + '</option>'; }).join('') + '</select>'
+    + '<button type="button" class="btn" data-act="addClosure">追加</button><span class="saved" id="clMsg">' + esc(S.saved._closure || '') + '</span></span>' : '';
+  return '<div class="card"><div class="hd"><b>休業日</b>' + add + '</div>' + (rows || '<div class="empty">休業日はありません</div>') + '</div>';
+}
+function saveClosure(code, date, on){
+  var out = $('clMsg');
+  var fail = function(m){ S.saved._closure = ''; if(out){ out.style.color = 'var(--busy)'; out.textContent = m; } };
+  if(!date) return fail('日付を選んでください');
+  if(out){ out.style.color = ''; out.textContent = '保存しています'; }
+  api('saveClosure', {code:code, date:date, on:on}).then(function(j){
+    if(j.ok){ S.closures = j.closures || []; S.saved._closure = on ? '追加しました' : '取り消しました'; var keep = on ? code : ''; render(); if(keep && $('clStore')) $('clStore').value = keep; }
+    else fail(j.error === 'forbidden' ? '権限がありません' : (j.error || '保存できませんでした'));
+  }).catch(function(){ fail('通信に失敗しました'); });
 }
 function saveStore(code){
   var el = document.querySelector('[data-cap="' + code + '"]'); if(!el) return;
   var v = el.value === '' ? '' : Number(el.value);
   var out = $('sv-' + code);
   if(v !== '' && (isNaN(v) || v < 0 || v > 500 || Math.floor(v) !== v)){ out.style.color = 'var(--busy)'; out.textContent = '0〜500の整数で入力してください'; return; }
+  var oe = document.querySelector('[data-open="' + code + '"]'), ce = document.querySelector('[data-close="' + code + '"]');
+  var extra = {code:code, capacity:v};
+  if(oe && ce){
+    var o = oe.value || '', c = ce.value || '';
+    if((o === '') !== (c === '')){ out.style.color = 'var(--busy)'; out.textContent = '開店と閉店の両方を入力してください'; return; }
+    if(o !== '' && !(o < c)){ out.style.color = 'var(--busy)'; out.textContent = '閉店は開店より後の時刻にしてください'; return; }
+    extra.open = o; extra.close = c;
+  }
+  var de = document.querySelector('[data-days="' + code + '"]');
+  if(de) extra.closedDays = Array.prototype.map.call(de.querySelectorAll('button.on'), function(b){ return b.dataset.day; }).join('');
   out.style.color = ''; out.textContent = '保存しています';
-  api('saveStore', {code:code, capacity:v}).then(function(j){
-    if(j.ok){ S.saved[code] = '保存しました'; S.stores.forEach(function(s){ if(s.code === code) s.capacity = j.capacity; }); S.status = null; out.textContent = '保存しました'; }
+  api('saveStore', extra).then(function(j){
+    if(j.ok){ S.saved[code] = '保存しました'; S.stores.forEach(function(s){ if(s.code === code){ s.capacity = j.capacity; if(j.open != null){ s.open = j.open; s.close = j.close; } if(j.closedDays != null) s.closedDays = j.closedDays; } }); S.status = null; out.textContent = '保存しました'; }
     else { out.style.color = 'var(--busy)'; out.textContent = j.error === 'forbidden' ? '権限がありません' : (j.error || '保存できませんでした'); }
   }).catch(function(){ out.style.color = 'var(--busy)'; out.textContent = '通信に失敗しました'; });
 }
@@ -605,7 +680,7 @@ function render(){
   $('main').innerHTML = html;
 }
 document.addEventListener('click', function(e){
-  var t = e.target.closest('[data-page],[data-act],[data-sort],[data-area],[data-save],[data-store]'); if(!t) return;
+  var t = e.target.closest('[data-page],[data-act],[data-sort],[data-area],[data-save],[data-store],[data-day],[data-cdel]'); if(!t) return;
   if(t.dataset.page) return goPage(t.dataset.page);
   if(t.dataset.store != null && t.classList.contains('pick')){   // 右側の店舗の一覧から店舗を選ぶ（もう一度押すと全店に戻る）
     S.rstore = S.rstore === t.dataset.store ? '' : t.dataset.store;
@@ -614,11 +689,14 @@ document.addEventListener('click', function(e){
   if(t.dataset.sort){ S.sort = t.dataset.sort; return render(); }
   if(t.dataset.area){ S.area = t.dataset.area; return render(); }
   if(t.dataset.save) return saveStore(t.dataset.save);
+  if(t.dataset.day){ var on = !t.classList.contains('on'); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on); return; }   // 定休日の曜日（保存を押すまで送らない）
+  if(t.dataset.cdel){ var cd = t.dataset.cdel.split('|'); return saveClosure(cd[1], cd[0], false); }
   var a = t.dataset.act;
   if(a === 'refresh'){ if(S.page === 'status') loadStatus(); else load(); }
   if(a === 'logout') logout();
   if(a === 'csv') downloadCsv();
   if(a === 'saveConfig') saveConfig();
+  if(a === 'addClosure') saveClosure($('clStore').value, $('clDate').value, true);
 });
 document.addEventListener('change', function(e){
   var reload = function(){ if(S.page === 'repeat') loadRepeat(); else if(S.page === 'visits') loadVisits(); else loadReport(); };   // 期間と店舗の選択は、来店レポート・リピート・来店記録で共通
