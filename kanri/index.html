@@ -217,16 +217,17 @@ input[type=date].btn{font:inherit}
 <div class="login" id="login" hidden>
   <div class="box">
     <h1>Liko 店舗管理アプリ</h1>
-    <p>Googleアカウントでログインしてください</p>
+    <p id="loginLead">合言葉を入力してください</p>
     <div class="panel">
       <div id="gbtn"></div>
-      <form id="devForm" hidden style="width:100%;display:flex;flex-direction:column;gap:10px">
-        <input class="field" id="devKey" type="password" placeholder="開発用の合言葉" autocomplete="off">
+      <form id="keyForm" style="width:100%;display:flex;flex-direction:column;gap:10px">
+        <input class="field" id="keyIn" type="password" placeholder="合言葉" autocomplete="off" aria-label="合言葉">
         <button class="btn" type="submit" style="justify-content:center">ログイン</button>
       </form>
       <div class="err" id="loginErr"></div>
+      <button type="button" class="btn ghost" data-act="backOpen" id="backOpen" hidden style="justify-content:center;width:100%">ログインせずに見る</button>
     </div>
-    <div class="note">ご利用には管理者による登録が必要です。</div>
+    <div class="note" id="loginNote" hidden>ご利用には管理者による登録が必要です。</div>
   </div>
 </div>
 
@@ -235,7 +236,7 @@ input[type=date].btn{font:inherit}
   <aside class="side">
     <div class="logo"><b>Liko</b><small>店舗管理アプリ</small></div>
     <nav class="nav" id="nav"></nav>
-    <div class="user"><b id="uName"></b><small id="uRole"></small><button type="button" data-act="logout">ログアウト</button></div>
+    <div class="user"><b id="uName"></b><small id="uRole"></small><button type="button" data-act="logout">ログアウト</button><button type="button" data-act="login" hidden>ログイン</button></div>
   </aside>
   <header class="top"><div><b>Liko</b><small>店舗管理アプリ</small></div><button type="button" data-act="refresh" aria-label="更新"><i class="ti ti-refresh"></i></button></header>
   <main class="main" id="main"></main>
@@ -251,6 +252,7 @@ var API = CFG.api || (isLocal ? '/api' : '');
 var CLIENT_ID = CFG.googleClientId || '';
 var DEV = new URLSearchParams(location.search).get('dev') === '1';
 var K_AUTH = 'liko_kanri_auth_v1';
+var K_GOOGLE = 'liko_kanri_google_v1';   // この端末でGoogleログインしたことがある（次に開いたとき、ログインなしの閲覧ではなくログインから始める）
 var PAGES = [
   {id:'status', label:'混雑状況', short:'混雑状況', icon:'ti-users'},
   {id:'stores', label:'店舗', short:'店舗', icon:'ti-building-store'},
@@ -277,26 +279,33 @@ var DAY = 86400000;
 function api(action, extra){
   if(!API) return Promise.reject(new Error('記録先のURLが設定されていません'));
   var body = {action:action};
-  if(S.auth){ if(S.auth.devKey) body.devKey = S.auth.devKey; if(S.auth.idToken) body.idToken = S.auth.idToken; }
+  if(S.auth){ if(S.auth.adminKey) body.adminKey = S.auth.adminKey; if(S.auth.devKey) body.devKey = S.auth.devKey; if(S.auth.idToken) body.idToken = S.auth.idToken; }
   if(extra) for(var k in extra) body[k] = extra[k];
   return fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)})
     .then(function(r){ return r.text(); })
     .then(function(t){
       var j; try{ j = JSON.parse(t); }catch(e){ throw new Error('応答を読み取れませんでした'); }
-      if(j && j.ok === false && j.error === 'unauthorized'){ logout('ログインの有効期限が切れました。もう一度ログインしてください'); throw new Error('unauthorized'); }
+      if(j && j.ok === false && j.error === 'locked'){ logout('続けて間違えたため、しばらく入れません。10分ほどおいてもう一度お試しください'); throw new Error('unauthorized'); }
+      if(j && j.ok === false && j.error === 'unauthorized'){ logout(S.auth && S.auth.idToken ? 'ログインの有効期限が切れました。もう一度ログインしてください' : 'もう一度ログインしてください'); throw new Error('unauthorized'); }
       return j;
     });
 }
 
 /* ---------- ログイン ---------- */
+function remembered(){ try{ return localStorage.getItem(K_GOOGLE) === '1'; }catch(e){ return false; } }
 function saveAuth(){ try{ sessionStorage.setItem(K_AUTH, JSON.stringify(S.auth)); }catch(e){} }
 function loadAuth(){ try{ return JSON.parse(sessionStorage.getItem(K_AUTH) || 'null'); }catch(e){ return null; } }
 function showLogin(msg){
   $('app').hidden = true; $('login').hidden = false;
   $('loginErr').textContent = msg || '';
-  $('devForm').hidden = !DEV;
-  $('gbtn').hidden = DEV;
-  if(!DEV) initGoogle();
+  // 合言葉の欄はいつも出す。Googleログインは設定値（クライアントID）が入っているときだけ
+  var useGoogle = !!CLIENT_ID && !DEV;
+  $('gbtn').hidden = !useGoogle;
+  $('loginNote').hidden = !useGoogle;
+  $('loginLead').textContent = useGoogle ? 'Googleアカウントか合言葉でログインしてください' : '合言葉を入力してください';
+  $('keyIn').value = '';
+  $('backOpen').hidden = !S.canOpen;
+  if(useGoogle) initGoogle();
 }
 function initGoogle(){
   if(!CLIENT_ID){ $('loginErr').textContent = 'Googleログインの設定がまだ済んでいません'; return; }
@@ -311,14 +320,17 @@ function renderGoogle(){
   google.accounts.id.initialize({client_id:CLIENT_ID, callback:function(res){ tryLogin({idToken:res.credential}); }, auto_select:true});
   $('gbtn').innerHTML = '';
   google.accounts.id.renderButton($('gbtn'), {theme:'outline', size:'large', text:'signin_with', locale:'ja', width:280});
+  if(remembered()) try{ google.accounts.id.prompt(); }catch(e){}   // 前にログインした端末は、そのまま入れるようにする
 }
 function tryLogin(auth){
   S.auth = auth; $('loginErr').textContent = '確認しています';
   fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({action:'me'}, auth))})
     .then(function(r){ return r.json(); })
     .then(function(j){
-      if(!j.ok){ S.auth = null; $('loginErr').textContent = DEV ? '合言葉が違います' : 'このアカウントは登録されていません。管理者にご連絡ください'; return; }
-      S.user = j.user; S.config = j.config || {}; saveAuth(); start();
+      if(!j.ok){ S.auth = null; $('loginErr').textContent = j.error === 'locked' ? '続けて間違えたため、しばらく入れません。10分ほどおいてもう一度お試しください' : auth.idToken ? 'このアカウントは登録されていません。管理者にご連絡ください' : '合言葉が違います'; return; }
+      S.user = j.user; S.config = j.config || {}; saveAuth();
+      if(auth.idToken) try{ localStorage.setItem(K_GOOGLE, '1'); }catch(e){}
+      start();
     })
     .catch(function(){ S.auth = null; $('loginErr').textContent = '通信に失敗しました。時間をおいてもう一度お試しください'; });
 }
@@ -336,15 +348,16 @@ function drawNav(){
   $('tabs').innerHTML = PAGES.map(function(p){ return '<button type="button" data-page="'+p.id+'" class="'+(S.page===p.id?'on':'')+'"><i class="ti '+p.icon+'"></i>'+esc(p.short)+'</button>'; }).join('');
   var open = !!(S.user && S.user.open);
   $('uName').textContent = S.user ? (open ? '閲覧モード' : (S.user.name || S.user.email)) : '';
-  $('uRole').textContent = S.user ? (open ? 'ログインなし' : (S.user.role === 'admin' ? '管理者' : '閲覧')) : '';
+  $('uRole').textContent = S.user ? (open ? 'ログインなし' : S.user.key ? '合言葉でログイン' : (S.user.role === 'admin' ? '管理者' : '閲覧')) : '';
   document.querySelector('.user [data-act="logout"]').hidden = open;
+  document.querySelector('.user [data-act="login"]').hidden = !open;
 }
 // ログインなしの閲覧（記録先の設定 openAccess=1 のとき）。だめならログイン画面へ
 function tryOpen(){
   if(!API){ showLogin(''); return; }
   fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:'me'})})
     .then(function(r){ return r.json(); })
-    .then(function(j){ if(j.ok && j.user){ S.user = j.user; S.config = j.config || {}; start(); } else showLogin(''); })
+    .then(function(j){ if(j.ok && j.user){ S.canOpen = true; S.user = j.user; S.config = j.config || {}; start(); } else showLogin(''); })
     .catch(function(){ showLogin('通信に失敗しました'); });
 }
 function start(){
@@ -617,9 +630,8 @@ function viewSettings(){
     + f('closeHour', 'レポートの終了時刻（時）', 'この時刻は含みません', '1')
     + '</div>' + (admin ? '<div class="foot" style="display:flex;align-items:center;gap:12px"><button type="button" class="btn" data-act="saveConfig">保存</button><span id="cfMsg"></span></div>' : '') + '</div>'
     + (S.user && S.user.open
-      ? '<div class="card"><div class="hd"><b>ログインなしで閲覧しています</b></div><div class="form"><label>閲覧モード<small>店舗や設定の変更はスプレッドシートで行います</small></label></div>'
-      : '<div class="card"><div class="hd"><b>ログイン中のアカウント</b></div><div class="form"><label>' + esc(S.user ? (S.user.name || '') : '') + '<small>' + esc(S.user ? S.user.email : '') + '・' + (admin ? '管理者' : '閲覧') + '</small></label><button type="button" class="btn ghost" data-act="logout">ログアウト</button></div>')
-    + '<div class="foot">スタッフの追加・削除は、記録用スプレッドシートの「スタッフ」シートで行います。</div></div>';
+      ? '<div class="card"><div class="hd"><b>ログインなしで閲覧しています</b></div><div class="form"><button type="button" class="btn" data-act="login">ログイン</button></div></div>'
+      : '<div class="card"><div class="hd"><b>ログイン中</b></div><div class="form"><label>' + esc(S.user ? (S.user.name || '') : '') + '<small>' + esc(S.user && S.user.key ? '合言葉でログイン' : [S.user && S.user.email, admin ? '管理者' : '閲覧'].filter(Boolean).join('・')) + '</small></label><button type="button" class="btn ghost" data-act="logout">ログアウト</button></div></div>');
 }
 function saveConfig(){
   var values = {}, bad = '';
@@ -693,7 +705,9 @@ document.addEventListener('click', function(e){
   if(t.dataset.cdel){ var cd = t.dataset.cdel.split('|'); return saveClosure(cd[1], cd[0], false); }
   var a = t.dataset.act;
   if(a === 'refresh'){ if(S.page === 'status') loadStatus(); else load(); }
-  if(a === 'logout') logout();
+  if(a === 'logout'){ try{ localStorage.removeItem(K_GOOGLE); }catch(e){} logout(); tryOpen(); }   // ログアウトしたら、ログインなしの閲覧に戻る（閲覧が止めてあればログイン画面のまま）
+  if(a === 'login'){ S.user = null; if(S.timer){ clearInterval(S.timer); S.timer = null; } showLogin(''); }
+  if(a === 'backOpen'){ $('loginErr').textContent = ''; tryOpen(); }
   if(a === 'csv') downloadCsv();
   if(a === 'saveConfig') saveConfig();
   if(a === 'addClosure') saveClosure($('clStore').value, $('clDate').value, true);
@@ -704,15 +718,20 @@ document.addEventListener('change', function(e){
   if(e.target.id === 'selPeriod'){ S.period = e.target.value; reload(); }
   if(e.target.id === 'selStore'){ S.rstore = e.target.value; reload(); }
 });
-$('devForm').addEventListener('submit', function(e){ e.preventDefault(); var k = $('devKey').value; if(k) tryLogin({devKey:k}); });
+$('keyForm').addEventListener('submit', function(e){ e.preventDefault(); var k = $('keyIn').value; if(k) tryLogin({adminKey:k}); });
 window.addEventListener('hashchange', function(){ var h = location.hash.replace('#',''); if(S.user && h !== S.page && PAGES.some(function(p){ return p.id === h; })) goPage(h); });
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.user && S.page === 'status') loadStatus(true); });
 
 /* ---------- 起動 ---------- */
 var saved = loadAuth();
-if(saved && (saved.idToken || saved.devKey)){
+if(saved && (saved.idToken || saved.devKey || saved.adminKey)){
   S.auth = saved;
   api('me').then(function(j){ if(j.ok){ S.user = j.user; S.config = j.config || {}; start(); } else showLogin(''); }).catch(function(e){ if(e.message !== 'unauthorized') showLogin('通信に失敗しました'); });
+} else if(remembered() && !DEV){
+  // ログインなしの閲覧ができるかだけ先に確かめて（「ログインせずに見る」を出すため）、ログイン画面を出す
+  fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:'me'})})
+    .then(function(r){ return r.json(); }).then(function(j){ S.canOpen = !!(j.ok && j.user && j.user.open); }).catch(function(){})
+    .then(function(){ showLogin(''); });
 } else {
   tryOpen();
 }
